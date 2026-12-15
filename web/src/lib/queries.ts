@@ -315,10 +315,27 @@ export async function staffTransition(input: {
   return data as CaseRow;
 }
 
+/** First page of the ops board: 100 most recent cases. `nextCursor` continues with older rows. */
 export async function listActiveCases(): Promise<CaseRow[]> {
-  const { data, error } = await db().from("cases").select("*").order("created_at", { ascending: false }).limit(100);
+  const page = await listCasesPage(null);
+  return page.cases;
+}
+
+export type CasesPage = { cases: CaseRow[]; nextCursor: string | null };
+
+/**
+ * Keyset-paginated case list (scale wave 2): `created_at` desc, tie-broken by id, so the
+ * ops board never loads the whole table and paging stays O(page) however long the history.
+ * `cursor` is the raw `created_at` of the last row of the previous page (ISO string).
+ */
+export async function listCasesPage(cursor: string | null, pageSize = 100): Promise<CasesPage> {
+  let q = db().from("cases").select("*").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(pageSize + 1);
+  if (cursor) q = q.lt("created_at", cursor);
+  const { data, error } = await q;
   if (error) throw error;
-  const rows = (data ?? []) as CaseRow[];
+  const all = (data ?? []) as CaseRow[];
+  const rows = all.slice(0, pageSize);
+  const nextCursor = all.length > pageSize ? rows[rows.length - 1]?.created_at ?? null : null;
   const cityIds = [...new Set(rows.map((r) => r.city_id))];
   const facIds = [...new Set(rows.map((r) => r.facility_id).filter(Boolean))] as string[];
   const staffIds = [...new Set(rows.map((r) => r.assigned_to).filter(Boolean))] as string[];
@@ -330,12 +347,13 @@ export async function listActiveCases(): Promise<CaseRow[]> {
   const cm = new Map(((cities.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
   const fm = new Map(((facs.data ?? []) as { id: string; name_en: string }[]).map((x) => [x.id, x.name_en]));
   const sm = new Map(((staff.data ?? []) as { id: string; display_name: string }[]).map((x) => [x.id, x.display_name]));
-  return rows.map((r) => ({
+  const cases = rows.map((r) => ({
     ...r,
     city_name: cm.get(r.city_id) ?? "",
     facility_name: r.facility_id ? fm.get(r.facility_id) ?? null : null,
     assigned_name: r.assigned_to ? sm.get(r.assigned_to) ?? null : null,
   }));
+  return { cases, nextCursor };
 }
 
 export async function listStaff(): Promise<{ id: string; display_name: string; role: string }[]> {
@@ -446,7 +464,9 @@ export async function submitBill(input: {
         await db().from("price_observations").update({ status: isOutlier ? "outlier" : "approved" }).eq("id", r.id);
         if (!isOutlier) touched.add(r.service_id);
       }
-      for (const serviceId of touched) await recomputeBand(c.city_id, serviceId);
+      // Queued recompute (scale wave 2): one debounced row per (city, service); the
+      // pg_cron drain runs every 5 minutes so a bill write never pays for percentiles.
+      for (const serviceId of touched) await enqueueBandRecompute(c.city_id, serviceId);
     }
   }
 
@@ -527,7 +547,20 @@ export async function releaseCase(caseId: string, staffId: string, staffName: st
   await addCaseEvent(caseId, "RELEASED", "staff", { staff: staffName }, staffId);
 }
 
-// ------------------------------------------------------------------ price band recompute helper (RPC)
+// ------------------------------------------------------------------ price band recompute helpers (RPC)
 export async function recomputeBand(cityId: string, serviceId: string): Promise<void> {
   await db().rpc("recompute_band", { p_city_id: cityId, p_service_id: serviceId });
+}
+
+/** Debounced: mark (city, service) dirty; the pg_cron drain recomputes it after 5 quiet minutes. */
+export async function enqueueBandRecompute(cityId: string, serviceId: string): Promise<void> {
+  const { error } = await db().rpc("enqueue_band_recompute", { p_city_id: cityId, p_service_id: serviceId });
+  if (error) throw error;
+}
+
+/** Fixed-window rate limit (scale wave 2). Returns false when the caller is over the limit. */
+export async function rateLimitHit(key: string, limit: number, windowSeconds: number): Promise<boolean> {
+  const { data, error } = await db().rpc("rate_limit_hit", { p_key: key, p_limit: limit, p_window_seconds: windowSeconds });
+  if (error) return true; // fail open: a broken limiter must not take the hotline flow down
+  return data === true;
 }

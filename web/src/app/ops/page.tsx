@@ -1,4 +1,4 @@
-import { listActiveCases, listStaff } from "@/lib/queries";
+import { listCasesPage, listStaff } from "@/lib/queries";
 import { isOpsAuthed } from "@/app/actions";
 import { db } from "@/lib/supabase-admin";
 import { EmergencyBar, AppBar } from "@/components/EmergencyBar";
@@ -21,7 +21,8 @@ export default async function OpsPage() {
     );
   }
 
-  const [cases, staff] = await Promise.all([listActiveCases(), listStaff()]);
+  const [page, staff] = await Promise.all([listCasesPage(null, 100), listStaff()]);
+  const cases = page.cases;
   const [{ count: facilitiesCount }, { count: flagsCount }, { count: bandsCount }, { count: evidenceCount }] = await Promise.all([
     db().from("facilities").select("id", { count: "exact", head: true }).eq("status", "live"),
     db().from("provider_flags").select("id", { count: "exact", head: true }).eq("status", "open"),
@@ -42,7 +43,7 @@ export default async function OpsPage() {
           <div className="stat"><div className="kicker">Evidence items</div><div className="n">{evidenceCount ?? 0}</div></div>
         </div>
         <OpsTabs />
-        <OpsConsole initialCases={cases} staff={staff} />
+        <OpsConsole initialCases={cases} initialCursor={page.nextCursor} staff={staff} />
       </main>
     </>
   );

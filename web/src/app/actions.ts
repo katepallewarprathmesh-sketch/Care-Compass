@@ -7,9 +7,19 @@ import { z } from "zod";
 import {
   createCase, createHandoffPack, staffTransition, travelerTransition, submitBill,
   nearestCity, addCaseEvent, listStaff, getCase, searchFacilities, claimCase, releaseCase,
+  rateLimitHit, listCasesPage,
 } from "@/lib/queries";
 import { db } from "@/lib/supabase-admin";
 import { serverEnv } from "@/lib/env";
+
+// ---------------------------------------------------------------- rate limits (scale wave 2)
+// Fixed-window counters in Postgres keyed by client IP + action. Fails open:
+// a broken limiter must never take the emergency/coordinator flow down.
+async function overLimit(action: string, limit: number, windowSeconds: number): Promise<boolean> {
+  const ip = (await getReqIpHash()) ?? "noip";
+  const ok = await rateLimitHit(`${action}:${ip}`, limit, windowSeconds);
+  return !ok;
+}
 
 // ---------------------------------------------------------------- city match
 export async function matchCityAction(lat: number, lng: number) {
@@ -43,6 +53,7 @@ const CreateCaseSchema = z.object({
 });
 
 export async function createCaseAction(input: z.input<typeof CreateCaseSchema>) {
+  if (await overLimit("create_case", 6, 600)) return { ok: false as const, error: "Too many requests — please wait a few minutes and try again." };
   const parsed = CreateCaseSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "Please check the form and try again." };
   const d = parsed.data;
@@ -81,6 +92,7 @@ const HandoffSchema = z.object({
 });
 
 export async function createHandoffAction(caseId: string, formData: FormData) {
+  if (await overLimit("create_handoff", 10, 600)) return { ok: false as const, error: "Too many requests — please wait a few minutes." };
   const raw = Object.fromEntries(formData.entries());
   const parsed = HandoffSchema.safeParse(raw);
   if (!parsed.success) return { ok: false as const, error: "Some fields are too long. Shorten and try again." };
@@ -102,6 +114,7 @@ const BillSchema = z.object({
 });
 
 export async function submitBillAction(caseId: string, formData: FormData) {
+  if (await overLimit("submit_bill", 10, 600)) return { ok: false as const, error: "Too many requests — please wait a few minutes." };
   const raw = Object.fromEntries(formData.entries()) as Record<string, string>;
   const itemsRaw = (() => { try { return JSON.parse(raw.items || "[]"); } catch { return []; } })() as unknown as { serviceCode: string; rupees: number }[];
   const parsed = BillSchema.safeParse({
@@ -136,6 +149,7 @@ function pinHash(pin: string): string {
 }
 
 export async function opsLoginAction(pin: string) {
+  if (await overLimit("ops_login", 10, 600)) return { ok: false as const, error: "Too many attempts — wait a few minutes." };
   if (pin !== serverEnv.opsPin()) return { ok: false as const, error: "Wrong PIN" };
   const c = await cookies();
   c.set("cc_ops", pinHash(pin), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 8 * 3600 });
@@ -217,6 +231,17 @@ export async function releaseCaseAction(caseId: string, staffId?: string) {
   }
 }
 
+// ---------------------------------------------------------------- ops board: keyset "load more" (scale wave 2)
+export async function loadMoreCasesAction(cursor: string | null) {
+  if (!(await isOpsAuthed())) return { ok: false as const, error: "Not signed in" };
+  try {
+    const page = await listCasesPage(cursor, 100);
+    return { ok: true as const, cases: page.cases, nextCursor: page.nextCursor };
+  } catch (e) {
+    return { ok: false as const, error: e instanceof Error ? e.message : "Could not load older cases" };
+  }
+}
+
 // ---------------------------------------------------------------- ops helpers
 export async function opsCaseDetailAction(caseId: string) {
   if (!(await isOpsAuthed())) return { ok: false as const, error: "Not signed in" };
@@ -261,6 +286,7 @@ const ReportSchema = z.object({
   note: z.string().max(280).optional(),
 });
 export async function reportProviderAction(input: z.input<typeof ReportSchema>) {
+  if (await overLimit("report_provider", 5, 3600)) return { ok: false as const, error: "Too many reports from this connection — try again later." };
   const parsed = ReportSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "Check the form" };
   const { error } = await db().from("provider_flags").insert({

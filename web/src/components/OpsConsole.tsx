@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CaseEvent, CaseRow } from "@/lib/types";
 import { Check, Clock, MapPin, Globe } from "./icons";
@@ -23,9 +23,45 @@ function ago(iso: string) {
   return `${h} h ago`;
 }
 
-export default function OpsConsole({ initialCases, staff }: { initialCases: CaseRow[]; staff: { id: string; display_name: string; role: string }[] }) {
+export default function OpsConsole({ initialCases, initialCursor, staff }: { initialCases: CaseRow[]; initialCursor?: string | null; staff: { id: string; display_name: string; role: string }[] }) {
   const router = useRouter();
   const [cases, setCases] = useState<CaseRow[]>(initialCases);
+  const [nextCursor, setNextCursor] = useState<string | null>(initialCursor ?? null);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  // Live-ish board (scale wave 2): refresh the first page every 30 s while the tab is
+  // visible, and merge it into local state so loaded older pages and the open case stay put.
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") router.refresh();
+    }, 30_000);
+    return () => clearInterval(t);
+  }, [router]);
+
+  useEffect(() => {
+    setCases((prev) => {
+      const map = new Map(prev.map((c) => [c.id, c]));
+      for (const c of initialCases) map.set(c.id, { ...(map.get(c.id) ?? {}), ...c } as CaseRow);
+      return [...map.values()].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    });
+  }, [initialCases]);
+
+  async function loadOlder() {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const { loadMoreCasesAction } = await import("@/app/actions");
+      const res = await loadMoreCasesAction(nextCursor);
+      if (res.ok) {
+        setCases((prev) => {
+          const seen = new Set(prev.map((c) => c.id));
+          return [...prev, ...res.cases.filter((c) => !seen.has(c.id))];
+        });
+        setNextCursor(res.nextCursor);
+      }
+    } catch { /* keep the button for a retry */ }
+    setLoadingMore(false);
+  }
   const [filter, setFilter] = useState<string>("active");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [events, setEvents] = useState<CaseEvent[] | null>(null);
@@ -161,6 +197,12 @@ export default function OpsConsole({ initialCases, staff }: { initialCases: Case
           ))}
         </div>
         {filtered.length === 0 && <div className="card h-muted small">No cases in this view.</div>}
+        <div className="row between wrap" style={{ marginBottom: 8 }}>
+          <span className="tiny h-muted">Showing {filtered.length} of {cases.length} loaded</span>
+          {nextCursor && (
+            <button className="chip" onClick={loadOlder} disabled={loadingMore}>{loadingMore ? "Loading…" : "Load older cases"}</button>
+          )}
+        </div>
         <div className="stack">
           {filtered.map((c) => (
             <button key={c.id} className={`case-row ${selectedId === c.id ? "active" : ""}`} onClick={() => openCase(c.id)}>
