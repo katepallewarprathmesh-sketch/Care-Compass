@@ -35,7 +35,7 @@ export default function OpsLogin() {
       </label>
       {err && <div className="note danger small" role="alert">{err}</div>}
       <button className="btn" disabled={busy || pin.length < 4}>{busy ? "Checking…" : "Sign in"}</button>
-      <p className="tiny h-muted mb0">Demo PIN is configured via <code>OPS_DEMO_PIN</code>; default is <code>SET-BEFORE-PILOT</code> in local dev.</p>
+      <p className="tiny h-muted mb0">The console PIN is set by your deployment&apos;s <code>OPS_DEMO_PIN</code> environment variable.</p>
     </form>
   );
 }

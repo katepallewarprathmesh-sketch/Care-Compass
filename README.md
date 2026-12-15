@@ -11,9 +11,7 @@ Emergency-first care navigation for travellers in India — find verified provid
 | Web app (Next.js 15, App Router, TypeScript) | `web/` | 3 surfaces: traveller web, ops console (`/ops`), partner view (`/partners/[slug]`) |
 | Data layer | `web/src/lib/queries.ts` | All reads/writes + crypto + search ranking, one file, server-only |
 | Server actions | `web/src/app/actions.ts` | Create case, staff transitions, handoff pack, bill capture, verification approvals |
-| DB schema + seeds | `supabase/migrations/` | 5 forward-only SQL migrations (schema, views + `search_facilities`, catalogue seed, ops seed, RPC helpers) |
-| Architect review | `docs/architect-review.md` | Spec review, deviations, acceptance status, next steps |
-| Deployment notes | `docs/deployment.md` | How production was built, the env vars, the SSO switch, rollback |
+| DB schema + seeds | `supabase/migrations/` | Forward-only SQL migrations (schema, views + `search_facilities`, seeds, RPC helpers, indexes, claim/retention jobs) |
 | Deploy bootstrap | `deploy/` | `make_bundle.py`, `bootstrap/unpack.mjs` + `bootstrap/package.json` |
 
 ## Quick start (local)
@@ -27,9 +25,9 @@ npm run typecheck
 npm run build && npm start
 ```
 
-Required env vars (see `docs/deployment.md` for values): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_BASE_URL`, `HELPLINE_NUMBER`, `OPS_DEMO_PIN`, `HANDOFF_ENC_SECRET`.
+Required env vars (see `web/.env.example`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_BASE_URL`, `HELPLINE_NUMBER`, `OPS_DEMO_PIN`, `HANDOFF_ENC_SECRET`.
 
-Supabase migrations are already applied to project `guqgxiwuhojnoxzgstjt` (ap-south-1). To rebuild from scratch: run the five files in `supabase/migrations/` in order, then create the ad-hoc view `public_cities` (see `docs/deployment.md` — it should be folded into a migration).
+Supabase migrations are already applied to the linked Supabase project (`ap-south-1`). To rebuild from scratch: run the files in `supabase/migrations/` in order (they are forward-only and include the `public_cities` view).
 
 ## Screens
 
@@ -62,8 +60,6 @@ Supabase migrations are already applied to project `guqgxiwuhojnoxzgstjt` (ap-so
 
 3 cities (Goa, Jaipur, Delhi NCR) · 13 services · 12 insurers · 15 providers (~5/city) · 15 practitioners · 123 rate-card items · 201 price observations · 39 price bands · 95 evidence rows · 756 language slots · 60 insurer links · 3 partners · 4 staff users · 4 demo cases (gp/en/PROVIDER_CONFIRMED, er/ta/ARRIVED, pediatric/en/NEW, dental/ru/TRIAGED).
 
-Ops console demo PIN: `SET-BEFORE-PILOT` (cookie `cc_ops`) — pre-production only.
-
 ## Known gaps / next steps
 
-See `docs/architect-review.md` §4. Top of the list: the uploaded spec is **truncated at §8.5** (ask for §9+); replace the demo PIN with real auth; decide the 90-day purge policy vs append-only tables; rotate `HANDOFF_ENC_SECRET`; add Sentry; connect a Git repo to Vercel so the bootstrap is no longer needed.
+Top of the list: replace the demo ops PIN with real staff auth (email OTP); rotate `HANDOFF_ENC_SECRET`; add Sentry; move the Vercel function region to `bom1` (Mumbai); add Turnstile on public forms.

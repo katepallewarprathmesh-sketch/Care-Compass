@@ -12,5 +12,5 @@ export const serverEnv = {
   appBaseUrl: () => process.env.APP_BASE_URL ?? "http://localhost:3000",
   helplineNumber: () => process.env.HELPLINE_NUMBER ?? "+918000000000",
   handoffSecret: () => process.env.HANDOFF_ENC_SECRET ?? "dev-only-insecure-secret-change-me",
-  opsPin: () => process.env.OPS_DEMO_PIN ?? "SET-BEFORE-PILOT",
+  opsPin: () => required("OPS_DEMO_PIN"),
 };

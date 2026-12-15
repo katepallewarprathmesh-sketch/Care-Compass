@@ -1,4 +1,4 @@
--- Scale wave 1 (see docs/scale-playbook.md)
+-- Scale wave 1: search prefilter, partial indexes, case claim/release
 -- 1. search_facilities: push distance filtering down to the index (bbox + ST_DWithin)
 --    instead of computing st_distance over every live facility. Optional city scope.
 -- 2. Partial indexes for the two hottest access paths.
