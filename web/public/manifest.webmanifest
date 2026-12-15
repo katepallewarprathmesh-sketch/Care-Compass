@@ -1,0 +1,14 @@
+{
+  "name": "CareCompass — verified care for travellers",
+  "short_name": "CareCompass",
+  "description": "Verified, language-matched doctors and clinics for travellers in India. Emergency-first. Price bands before you go. A human coordinator until you're with a doctor.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#0b6b5d",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
