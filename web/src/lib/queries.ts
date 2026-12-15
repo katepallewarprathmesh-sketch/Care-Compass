@@ -57,17 +57,29 @@ export async function getCityBySlug(slug: string): Promise<City | null> {
   return (data as City) ?? null;
 }
 
-/** Nearest active city to a lat/lng (straight-line; pilot has 3 cities). */
-export async function nearestCity(lat: number, lng: number): Promise<{ city: City; km: number } | null> {
+/**
+ * How close a traveller must be to a covered city for us to call it "near you".
+ * Beyond this we say so plainly ("outside a CareCompass city") instead of pretending
+ * the nearest city is local. 75 km ≈ 2.5 h on Indian roads.
+ */
+export const CITY_COVERAGE_KM = 75;
+
+/** Nearest active city to a lat/lng (straight-line). `covered` = within CITY_COVERAGE_KM. */
+export async function nearestCity(lat: number, lng: number): Promise<{ city: City; km: number; covered: boolean } | null> {
   const cities = await getCities();
   if (!cities.length) return null;
   const { data, error } = await db().rpc("nearest_city_km", { p_lat: lat, p_lng: lng });
   if (!error && data?.length) {
     const row = data[0] as { id: string; km: number };
     const city = cities.find((c) => c.id === row.id);
-    if (city) return { city, km: Number(row.km) };
+    if (city) return { city, km: Number(row.km), covered: Number(row.km) <= CITY_COVERAGE_KM };
   }
-  return { city: cities[0], km: 0 };
+  const c = cities[0];
+  const a = Math.PI / 180;
+  const dLat = (lat - c.lat) * a, dLng = (lng - c.lng) * a;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(c.lat * a) * Math.cos(lat * a) * Math.sin(dLng / 2) ** 2;
+  const km = 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+  return { city: c, km, covered: km <= CITY_COVERAGE_KM };
 }
 
 // ------------------------------------------------------------------ search (F-02)

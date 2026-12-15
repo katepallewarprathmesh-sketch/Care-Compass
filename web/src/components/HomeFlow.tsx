@@ -38,6 +38,9 @@ export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; part
   const [locLabel, setLocLabel] = useState<string>("");
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
   const [geoState, setGeoState] = useState<"idle" | "asking" | "ok" | "denied">("idle");
+  // null = unknown; false = we located the traveller but they are far from every covered city.
+  const [geoCovered, setGeoCovered] = useState<boolean | null>(null);
+  const [nearestName, setNearestName] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const partnerRef = useRef<string | null>(partnerSlug);
 
@@ -71,8 +74,16 @@ export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; part
           const { matchCityAction } = await import("@/app/actions");
           const res = await matchCityAction(latitude, longitude);
           if (res.ok) {
-            setCitySlug(res.city.slug);
-            setLocLabel(`${res.city.name} · ${res.km} km from city centre`);
+            setNearestName(res.city.name);
+            setGeoCovered(res.covered);
+            if (res.covered) {
+              setCitySlug(res.city.slug);
+              setLocLabel(`${res.city.name} · ${res.km} km from city centre`);
+            } else {
+              // Honest: don't pretend the nearest covered city is local.
+              setCitySlug("");
+              setLocLabel(`Nearest covered city is ${res.city.name}, ${res.km} km away`);
+            }
           }
         } catch {
           setLocLabel("Location found");
@@ -91,6 +102,8 @@ export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; part
     setStep("choose");
   }
 
+  const outsideCoverage = geoCovered === false && !citySlug;
+
   function goResults() {
     if (!effectiveCity) { setErr("Choose the city you're in first."); return; }
     const params = new URLSearchParams({
@@ -104,7 +117,9 @@ export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; part
     router.push(`/results?${params.toString()}`);
   }
 
-  const effectiveCity = activeCity ?? (cities.length === 1 ? cities[0] : cities.find((c) => c.slug === "goa") ?? null);
+  // No silent default: a traveller must pick a city (or be located inside one).
+  // (Previously this fell back to Goa whenever nothing was chosen.)
+  const effectiveCity = activeCity ?? (cities.length === 1 ? cities[0] : null);
   const needMeta = NEEDS.find((n) => n.code === need) ?? null;
 
   if (emergency) {
@@ -119,7 +134,7 @@ export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; part
           <section className="hero">
             <div className="row" style={{ gap: 8 }}>
               <span className="live-dot" aria-hidden />
-              <span className="kicker" style={{ color: "var(--brand)" }}>24×7 coordinator · Goa · Jaipur · Delhi NCR</span>
+              <span className="kicker" style={{ color: "var(--brand)" }}>24×7 coordinator · {cities.map((c) => c.name).join(" · ") || "no city live yet"}</span>
             </div>
             <h1>See a doctor tonight, without the guesswork.</h1>
             <p>Verified clinics, prices before you go, and a real person on the phone until you&apos;re with a doctor.</p>
@@ -128,8 +143,14 @@ export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; part
           <section className="loccard" aria-label="Where are you">
             <div className="loc-ico" aria-hidden><MapPin width={19} height={19} /></div>
             <div className="grow">
-              <div className="loc-name">{effectiveCity ? effectiveCity.name : "Choose your city"}</div>
-              <div className="loc-sub">{locLabel || (geoState === "ok" ? "Using your location" : "GPS or pick a city below")}</div>
+              <div className="loc-name">
+                {outsideCoverage ? "Outside a CareCompass city" : effectiveCity ? effectiveCity.name : "Choose your city"}
+              </div>
+              <div className="loc-sub">
+                {outsideCoverage
+                  ? `You're not near ${cities.length === 1 ? "our covered city" : "our covered cities"}. We can still show the nearest one — or call a coordinator.`
+                  : locLabel || (geoState === "ok" ? "Using your location" : "GPS or pick a city below")}
+              </div>
             </div>
             {geoState !== "ok" ? (
               <button className="btn xs secondary" onClick={useMyLocation} disabled={geoState === "asking"}>
@@ -142,7 +163,12 @@ export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; part
           <div className="chipbar" role="group" aria-label="City" style={{ marginTop: 10 }}>
             {cities.map((c) => (
               <button key={c.slug} className={`chip ${citySlug === c.slug || (!citySlug && effectiveCity?.slug === c.slug) ? "on" : ""}`}
-                onClick={() => { setCitySlug(c.slug); setErr(null); if (geoState !== "ok") setLocLabel(""); }}
+                onClick={() => {
+                  setCitySlug(c.slug); setErr(null);
+                  if (geoState !== "ok") setLocLabel("");
+                  // Picking a city by hand overrides an out-of-coverage GPS fix: search from the city itself.
+                  if (outsideCoverage) { setGeoCovered(null); setGeo(null); setLocLabel(""); }
+                }}
                 aria-pressed={citySlug === c.slug}>
                 {c.name}
               </button>

@@ -25,7 +25,7 @@ async function overLimit(action: string, limit: number, windowSeconds: number): 
 export async function matchCityAction(lat: number, lng: number) {
   const res = await nearestCity(lat, lng);
   if (!res) return { ok: false as const };
-  return { ok: true as const, city: res.city, km: Math.round(res.km) };
+  return { ok: true as const, city: res.city, km: Math.round(res.km), covered: res.covered };
 }
 
 // ---------------------------------------------------------------- emergency ER shortlist (F-01)

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { EmergencyBar, AppBar, TierBadge } from "@/components/EmergencyBar";
-import { getCities, getCityBySlug, searchFacilities, inr, istNow } from "@/lib/queries";
+import { getCities, getCityBySlug, searchFacilities, nearestCity, inr, istNow } from "@/lib/queries";
 import type { SearchResult } from "@/lib/types";
 import { MapPin, Phone, Clock, Globe, Nurse, Chevron, Warning, Chat, Shield } from "@/components/icons";
 
@@ -49,6 +49,15 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
     error = e instanceof Error ? e.message : "Search failed";
   }
 
+  // Honest coverage state (fix for "Pune → Goa · 335 km"): when the traveller gave GPS
+  // coords and nothing matched nearby, find where they really are relative to covered cities.
+  const hasGps = sp.lat != null && sp.lng != null;
+  let outside: { cityName: string; citySlug: string; km: number } | null = null;
+  if (hasGps && results.length === 0 && !error) {
+    const n = await nearestCity(lat, lng).catch(() => null);
+    if (n && !n.covered) outside = { cityName: n.city.name, citySlug: n.city.slug, km: Math.round(n.km) };
+  }
+
   const now = istNow();
   const qs = (over: Partial<SP>) => {
     const p = new URLSearchParams();
@@ -62,7 +71,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <EmergencyBar />
-      <AppBar title={`${NEED_TITLES[need] ?? "Care"} · ${city.name}`} back="/" />
+      <AppBar title={`${NEED_TITLES[need] ?? "Care"} · ${outside ? `nearest city ${outside.cityName}` : city.name}`} back="/" />
       <main className="wrap page">
         <div className="chipbar" aria-label="Filters">
           <Link href={qs({ open: openNow ? "0" : "1" })} className={`chip ${openNow ? "on" : "toggle-off"}`} aria-pressed={openNow}>
@@ -87,7 +96,28 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
           </div>
         )}
 
-        {!error && results.length === 0 && (
+        {!error && results.length === 0 && outside && (
+          <div className="card stack center" style={{ padding: 28 }}>
+            <span className="empty-ico" aria-hidden><MapPin width={26} height={26} /></span>
+            <h3 style={{ margin: 0 }}>You&apos;re {outside.km} km from the nearest CareCompass city.</h3>
+            <p className="small h-muted">
+              CareCompass only lists places a person has actually verified. Right now that covers{" "}
+              {outside.citySlug === city.slug ? city.name : `${outside.cityName} and the other cities shown on the home page`}.
+              {" "}We won&apos;t show you an unverified clinic and call it safe.
+            </p>
+            <div className="btn-row">
+              <Link href={`/results?city=${outside.citySlug}&need=${need}&lang=${lang}&min=40`} className="btn sm">
+                See verified places in {outside.cityName}
+              </Link>
+              <Link href={`/connect?city=${outside.citySlug}&need=${need}&lang=${lang}`} className="btn secondary sm">
+                <Chat width={16} height={16} /> Talk to a person
+              </Link>
+            </div>
+            <p className="tiny h-muted" style={{ margin: 0 }}>In an emergency, call 112 — anywhere in India, regardless of coverage.</p>
+          </div>
+        )}
+
+        {!error && results.length === 0 && !outside && (
           <div className="card stack center" style={{ padding: 28 }}>
             <span className="empty-ico" aria-hidden><Nurse width={26} height={26} /></span>
             <h3 style={{ margin: 0 }}>We couldn&apos;t find a verified place that matches.</h3>
@@ -99,7 +129,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
           </div>
         )}
 
-        {widened && <div className="note info small mt1">Showing farther options — fewer than 3 matches within {maxMinutes} min, so we widened to 40 min.</div>}
+        {widened && !outside && <div className="note info small mt1">Showing farther options — fewer than 3 matches within {maxMinutes} min, so we widened to 40 min.</div>}
 
         <div className="list" style={{ marginTop: 12 }}>
           {results.map((r, i) => (
