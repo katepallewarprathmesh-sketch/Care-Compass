@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
+import { unstable_cache } from "next/cache";
 import { db } from "./supabase-admin";
 import { serverEnv } from "./env";
 import type {
@@ -73,13 +74,29 @@ export async function nearestCity(lat: number, lng: number): Promise<{ city: Cit
 export type SearchArgs = {
   lat: number; lng: number; need: string; lang: string;
   openNow: boolean; maxMinutes: number; limit?: number; includeUnverified?: boolean;
+  /** Optional scope: only search inside this city (uses the city/tier partial index). */
+  cityId?: string | null;
 };
 
+// 60 s result cache (scale wave 1): the same (city, need, lang, radius, …) tuple
+// otherwise re-runs 3 round trips per page view. Short TTL keeps "open now" honest.
+// Failures are not cached (unstable_cache only stores resolved values).
+const searchFacilitiesCached = unstable_cache(
+  async (args: SearchArgs) => searchFacilitiesUncached(args),
+  ["search-facilities-v1"],
+  { revalidate: 60, tags: ["search"] },
+);
+
 export async function searchFacilities(args: SearchArgs): Promise<SearchResult[]> {
+  return searchFacilitiesCached(args);
+}
+
+async function searchFacilitiesUncached(args: SearchArgs): Promise<SearchResult[]> {
   const { data, error } = await db().rpc("search_facilities", {
     p_lat: args.lat, p_lng: args.lng, p_need: args.need, p_lang: args.lang,
     p_open_now: args.openNow, p_max_minutes: args.maxMinutes,
     p_limit: args.limit ?? 20, p_include_unverified: args.includeUnverified ?? false,
+    p_city_id: args.cityId ?? null,
   });
   if (error) throw error;
   const rows = (data ?? []) as SearchResult[];
@@ -277,6 +294,10 @@ export async function staffTransition(input: {
     ABANDONED: ["NEW", "TRIAGED", "PROVIDER_MATCHED", "PROVIDER_CONFIRMED", "EN_ROUTE"],
   };
   if (!allowed[input.to]?.includes(c.status)) throw new Error(`Invalid transition ${c.status} → ${input.to}`);
+  // Claim lock (scale wave 1): a case held by another coordinator cannot be moved.
+  if (c.assigned_to && c.assigned_to !== input.staffId) {
+    throw new Error(`Claimed by ${c.assigned_name ?? "another coordinator"} — release it there first`);
+  }
   if (input.to === "CLOSED" && !input.outcomeCode) throw new Error("outcome_code is required to close a case");
 
   const patch: Record<string, unknown> = { status: input.to, updated_at: new Date().toISOString() };
@@ -453,6 +474,57 @@ export async function getPartnerBySlug(slug: string) {
   ]);
   const pt = (geoRes.data as { lat: number; lng: number }[] | null)?.[0];
   return { ...data, lat: pt?.lat ?? null, lng: pt?.lng ?? null, city: cityRes.data, cases_opened: statsRes.count ?? 0 };
+}
+
+// ------------------------------------------------------------------ cached public facility detail (ISR data layer)
+// Provider pages are statically revalidated (see app/provider/[id]/page.tsx). The
+// data fetch is cached separately so pages stay statically rendered even when they
+// read `searchParams`. Unknown ids are cached as null too, so a scan of fake ids
+// does not hit the database.
+export const getFacilityDetailCached = unstable_cache(
+  async (id: string) => getFacilityDetail(id).catch(() => null),
+  ["facility-detail-v1"],
+  { revalidate: 3600, tags: ["facilities"] },
+);
+
+/** Ids of every live facility — used to pre-render the provider pages (ISR). */
+export async function listLiveFacilityIds(): Promise<string[]> {
+  const { data, error } = await db().from("facilities").select("id").eq("status", "live").limit(500);
+  if (error) throw error;
+  return ((data ?? []) as { id: string }[]).map((r) => r.id);
+}
+
+// ------------------------------------------------------------------ case claim / release (scale wave 1)
+// Optimistic claim: the DB only assigns when the case is still unowned, so two
+// coordinators cannot both take the same case. Returns { claimed: false, holder }
+// when someone else already holds it.
+export async function claimCase(caseId: string, staffId: string, staffName: string): Promise<{ claimed: boolean; holder: string | null }> {
+  const { data, error } = await db().rpc("claim_case", { p_case_id: caseId, p_staff_id: staffId });
+  if (error) {
+    if ((error.message ?? "").includes("ALREADY_CLAIMED")) {
+      const { data: row } = await db().from("cases").select("assigned_to").eq("id", caseId).maybeSingle();
+      const holderId = (row as { assigned_to: string | null } | null)?.assigned_to ?? null;
+      let holder: string | null = null;
+      if (holderId) {
+        const { data: s } = await db().from("staff_users").select("display_name").eq("id", holderId).maybeSingle();
+        holder = (s as { display_name: string } | null)?.display_name ?? null;
+      }
+      return { claimed: false, holder };
+    }
+    throw error;
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as { assigned_to: string | null } | null;
+  if (row && row.assigned_to && row.assigned_to !== staffId) {
+    return { claimed: false, holder: null };
+  }
+  await addCaseEvent(caseId, "CLAIMED", "staff", { staff: staffName }, staffId);
+  return { claimed: true, holder: staffName };
+}
+
+export async function releaseCase(caseId: string, staffId: string, staffName: string): Promise<void> {
+  const { error } = await db().rpc("release_case", { p_case_id: caseId, p_staff_id: staffId });
+  if (error) throw error;
+  await addCaseEvent(caseId, "RELEASED", "staff", { staff: staffName }, staffId);
 }
 
 // ------------------------------------------------------------------ price band recompute helper (RPC)

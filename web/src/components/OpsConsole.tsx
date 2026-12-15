@@ -88,6 +88,36 @@ export default function OpsConsole({ initialCases, staff }: { initialCases: Case
     setBusy(false);
   }
 
+  async function claim() {
+    if (!selected) return;
+    setBusy(true); setErr(null); setMsg(null);
+    try {
+      const { claimCaseAction } = await import("@/app/actions");
+      const res = await claimCaseAction(selected.id, staffId || undefined);
+      if (!res.ok) { setErr(res.error); await openCase(selected.id); setBusy(false); return; }
+      setCases((prev) => prev.map((c) => c.id === selected.id ? { ...c, assigned_to: staffId, assigned_name: res.staffName } : c));
+      setMsg(`Claimed by ${res.staffName}`);
+      await openCase(selected.id);
+      router.refresh();
+    } catch { setErr("Could not claim the case"); }
+    setBusy(false);
+  }
+
+  async function release() {
+    if (!selected) return;
+    setBusy(true); setErr(null); setMsg(null);
+    try {
+      const { releaseCaseAction } = await import("@/app/actions");
+      const res = await releaseCaseAction(selected.id, staffId || undefined);
+      if (!res.ok) { setErr(res.error); setBusy(false); return; }
+      setCases((prev) => prev.map((c) => c.id === selected.id ? { ...c, assigned_to: null, assigned_name: null } : c));
+      setMsg("Case released — anyone can claim it now");
+      await openCase(selected.id);
+      router.refresh();
+    } catch { setErr("Could not release the case"); }
+    setBusy(false);
+  }
+
   async function addNote() {
     if (!selected || !note.trim()) return;
     setBusy(true); setErr(null);
@@ -174,6 +204,27 @@ export default function OpsConsole({ initialCases, staff }: { initialCases: Case
                 </select>
               </label>
             </div>
+
+            {/* claim state (scale wave 1): one case, one coordinator */}
+            {!["CLOSED", "ABANDONED"].includes(selected.status) && (
+              <div className="row between wrap" style={{ gap: 8 }}>
+                {!selected.assigned_to && (
+                  <>
+                    <span className="badge warn">Unclaimed</span>
+                    <button className="btn sm" onClick={claim} disabled={busy}>Claim case</button>
+                  </>
+                )}
+                {selected.assigned_to && selected.assigned_to === staffId && (
+                  <>
+                    <span className="badge brand">You hold this case</span>
+                    <button className="btn sm secondary" onClick={release} disabled={busy}>Release</button>
+                  </>
+                )}
+                {selected.assigned_to && selected.assigned_to !== staffId && (
+                  <span className="badge neutral">Claimed by {selected.assigned_name ?? "another coordinator"}</span>
+                )}
+              </div>
+            )}
 
             {msg && <div className="note info small" role="status">{msg}</div>}
             {err && <div className="note danger small" role="alert">{err}</div>}

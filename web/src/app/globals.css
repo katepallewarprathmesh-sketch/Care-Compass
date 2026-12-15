@@ -264,6 +264,7 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 6px; font-
 .badge.ok { color: var(--ok); background: var(--ok-soft); box-shadow: none; }
 .badge.danger { color: var(--danger); background: var(--danger-soft); box-shadow: none; }
 .badge.neutral { color: var(--ink-2); background: var(--surface-2); box-shadow: none; }
+.badge.brand { color: var(--brand); background: var(--brand-soft); box-shadow: none; }
 @media (prefers-color-scheme: dark) {
   .badge.t3 { color: #04201a; background: linear-gradient(135deg, #4fc7ad, #2fa892); }
 }

@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
   createCase, createHandoffPack, staffTransition, travelerTransition, submitBill,
-  nearestCity, addCaseEvent, listStaff, getCase, searchFacilities,
+  nearestCity, addCaseEvent, listStaff, getCase, searchFacilities, claimCase, releaseCase,
 } from "@/lib/queries";
 import { db } from "@/lib/supabase-admin";
 import { serverEnv } from "@/lib/env";
@@ -180,6 +180,40 @@ export async function staffTransitionAction(input: z.input<typeof StaffTransitio
     return { ok: true as const };
   } catch (e) {
     return { ok: false as const, error: e instanceof Error ? e.message : "Failed" };
+  }
+}
+
+// ---------------------------------------------------------------- claim / release (scale wave 1)
+// Prevents two coordinators from working the same case: the claim is an atomic
+// conditional update in the database, not a read-then-write in the app.
+export async function claimCaseAction(caseId: string, staffId?: string) {
+  if (!(await isOpsAuthed())) return { ok: false as const, error: "Not signed in" };
+  try {
+    const staff = await listStaff();
+    const me = staffId ? staff.find((s) => s.id === staffId) : staff.find((s) => s.role === "coordinator");
+    if (!me) return { ok: false as const, error: "No staff user found" };
+    const res = await claimCase(caseId, me.id, me.display_name);
+    if (!res.claimed) {
+      return { ok: false as const, error: res.holder ? `Already claimed by ${res.holder}` : "Already claimed by another coordinator", alreadyClaimed: true as const };
+    }
+    revalidatePath("/ops");
+    return { ok: true as const, staffName: me.display_name };
+  } catch (e) {
+    return { ok: false as const, error: e instanceof Error ? e.message : "Could not claim case" };
+  }
+}
+
+export async function releaseCaseAction(caseId: string, staffId?: string) {
+  if (!(await isOpsAuthed())) return { ok: false as const, error: "Not signed in" };
+  try {
+    const staff = await listStaff();
+    const me = staffId ? staff.find((s) => s.id === staffId) : staff.find((s) => s.role === "coordinator");
+    if (!me) return { ok: false as const, error: "No staff user found" };
+    await releaseCase(caseId, me.id, me.display_name);
+    revalidatePath("/ops");
+    return { ok: true as const };
+  } catch (e) {
+    return { ok: false as const, error: e instanceof Error ? e.message : "Could not release case" };
   }
 }
 

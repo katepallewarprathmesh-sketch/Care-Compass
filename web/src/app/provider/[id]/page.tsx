@@ -1,11 +1,31 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { EmergencyBar, AppBar, TierBadge } from "@/components/EmergencyBar";
-import { getFacilityDetail, inr, istNow } from "@/lib/queries";
+import { getFacilityDetailCached, listLiveFacilityIds, inr, istNow } from "@/lib/queries";
+import { LangNowPill, AskCoordinatorLink, AllPricesLink } from "@/components/ProviderClientBits";
 import { TIER_MEANING } from "@/lib/types";
 import { MapPin, Phone, Globe, Clock, Shield, Chat, Warning, Check, Doc } from "@/components/icons";
 
-export const dynamic = "force-dynamic";
+import type { Metadata } from "next";
+
+// Statically rendered and revalidated hourly (scale wave 1). The "open now" and
+// language-on-duty flags are stamped with the render time and the page tells the
+// reader how fresh it is, so an hour-old static page never poses as live info.
+export const revalidate = 3600;
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const detail = await getFacilityDetailCached(id);
+  return { title: detail ? `${detail.facility.name_en} · CareCompass` : "Provider · CareCompass" };
+}
+
+// Pre-render every live provider at build time (pilot: a few dozen); any facility
+// added later is rendered on first request and then cached the same way.
+export async function generateStaticParams() {
+  const ids = await listLiveFacilityIds().catch(() => [] as string[]);
+  return ids.map((id) => ({ id }));
+}
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const DAY_LABEL: Record<string, string> = { sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat" };
@@ -33,24 +53,19 @@ function fmtDate(iso: string | null) {
   return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 }
 
-export default async function ProviderPage({
-  params, searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ need?: string; lang?: string; partner?: string }>;
-}) {
+export default async function ProviderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
-  const detail = await getFacilityDetail(id).catch(() => null);
+  const detail = await getFacilityDetailCached(id);
   if (!detail) notFound();
   const { facility: f, prices, evidence, slots, insurers, practitioners } = detail;
-  const now = istNow();
-  const lang = sp.lang ?? "en";
+  // Static render stamp (revalidate = 3600) — the page shows when this snapshot was built.
+  const renderedAt = new Date();
+  const now = istNow(renderedAt);
+  const renderedLabel = renderedAt.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 
   const evidenceByType = new Map<string, string>();
   for (const e of evidence) if (!evidenceByType.has(e.type)) evidenceByType.set(e.type, e.collected_at);
 
-  const langNow = slots.some((s) => s.lang === lang && s.dow === now.dow && s.slot === now.slot);
   const hoursToday = f.hours?.[now.dayKey] ?? [];
   const isOpen = f.er_24x7 || hoursToday.some(([a, b]) => now.hhmm >= a && now.hhmm <= b);
 
@@ -77,13 +92,13 @@ export default async function ProviderPage({
               <Clock width={14} height={14} />
               <span>{isOpen ? "Open now" : "Closed now"}</span>
             </div>
-            <div className={`statpill ${langNow ? "ok" : "warn"}`}>
-              <Globe width={14} height={14} />
-              <span>{langNow ? `${LANG_NAMES[lang] ?? lang} spoken now` : "Language not confirmed for this hour"}</span>
-            </div>
+            <Suspense fallback={<div className="statpill warn"><Globe width={14} height={14} /><span>Language on duty: see shift grid below</span></div>}>
+              <LangNowPill slots={slots.map((s) => ({ lang: s.lang, dow: s.dow, slot: s.slot }))} />
+            </Suspense>
             {f.er_24x7 && <div className="statpill brand"><Shield width={14} height={14} /><span>24×7 Emergency room</span></div>}
             {f.accreditations?.map((a) => <span key={a.body} className="badge neutral">{a.body} accredited</span>)}
           </div>
+          <div className="tiny h-muted mt1" title="This page is a cached snapshot, refreshed hourly.">Page snapshot built {renderedLabel} IST — open/closed and language-on-duty are as of then; call ahead to confirm.</div>
 
           {f.verification_expired && (
             <div className="note danger small" role="alert" style={{ marginTop: 12 }}>
@@ -97,9 +112,9 @@ export default async function ProviderPage({
             <a href={`tel:${f.phone_public}`} className="btn"><Phone width={17} height={17} /> Call</a>
             <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(f.name_en + ", " + f.address_en)}`} target="_blank" rel="noreferrer" className="btn secondary"><MapPin width={17} height={17} /> Directions</a>
           </div>
-          <Link href={`/connect?city=${f.city_slug}&need=${sp.need ?? "other"}&lang=${lang}&facility=${f.id}${sp.partner ? `&partner=${sp.partner}` : ""}`} className="btn ghost" style={{ marginTop: 8 }}>
-            <Chat width={17} height={17} /> Ask a coordinator to confirm they&apos;ll see you
-          </Link>
+          <Suspense fallback={<span className="btn ghost" style={{ marginTop: 8, opacity: 0.6 }}><Chat width={17} height={17} /> Ask a coordinator to confirm they&apos;ll see you</span>}>
+            <AskCoordinatorLink facilityId={f.id} citySlug={f.city_slug} className="btn ghost" style={{ marginTop: 8 }} />
+          </Suspense>
         </section>
 
         {/* practitioners */}
@@ -187,9 +202,9 @@ export default async function ProviderPage({
             </div>
           ))}
           {prices.length > 5 && (
-            <Link href={`/provider/${f.id}/prices?lang=${lang}`} className="btn secondary sm" style={{ width: "100%" }}>
-              See all {prices.length} prices
-            </Link>
+            <Suspense fallback={<span className="btn secondary sm" style={{ width: "100%" }}>See all {prices.length} prices</span>}>
+              <AllPricesLink facilityId={f.id} count={prices.length} />
+            </Suspense>
           )}
           <div className="note small"><Warning width={14} height={14} style={{ verticalAlign: -2 }} /> Estimate, not a quote. Final bill depends on your condition. Ask for an itemised estimate before treatment.</div>
         </section>

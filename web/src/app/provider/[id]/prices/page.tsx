@@ -1,14 +1,22 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EmergencyBar, AppBar } from "@/components/EmergencyBar";
-import { getFacilityDetail, inr } from "@/lib/queries";
+import { getFacilityDetailCached, listLiveFacilityIds, inr } from "@/lib/queries";
 import { Warning } from "@/components/icons";
 
-export const dynamic = "force-dynamic";
+// Public price sheets are built from approved observations and declared rates —
+// they change on the order of days, not seconds. Static + hourly revalidation.
+export const revalidate = 3600;
+
+// Pre-render the price sheet for every live provider alongside the profile page.
+export async function generateStaticParams() {
+  const ids = await listLiveFacilityIds().catch(() => [] as string[]);
+  return ids.map((id) => ({ id }));
+}
 
 export default async function PriceSheetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const detail = await getFacilityDetail(id).catch(() => null);
+  const detail = await getFacilityDetailCached(id);
   if (!detail) notFound();
   const { facility: f, prices } = detail;
 

@@ -36,9 +36,13 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
   let error: string | null = null;
   let widened = false;
   try {
-    results = await searchFacilities({ lat, lng, need, lang, openNow, maxMinutes });
+    results = await searchFacilities({ lat, lng, need, lang, openNow, maxMinutes, cityId: city.id });
     if (results.length < 3 && maxMinutes < 40) {
-      results = await searchFacilities({ lat, lng, need, lang, openNow, maxMinutes: 40 });
+      // Widen the radius first; drop the city scope only if that still finds nothing.
+      results = await searchFacilities({ lat, lng, need, lang, openNow, maxMinutes: 40, cityId: city.id });
+      if (results.length === 0) {
+        results = await searchFacilities({ lat, lng, need, lang, openNow, maxMinutes: 40, cityId: null });
+      }
       widened = results.length >= 3;
     }
   } catch (e) {

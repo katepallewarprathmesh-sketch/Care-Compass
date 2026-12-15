@@ -1,14 +1,34 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { unstable_cache } from "next/cache";
 import { getPartnerBySlug } from "@/lib/queries";
 import { EmergencyBar, AppBar } from "@/components/EmergencyBar";
 import { Qr, Shield, Nurse, Chevron } from "@/components/icons";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+
+// Partner pages are few and rarely change — pre-render them all at build time.
+export async function generateStaticParams() {
+  try {
+    const { db } = await import("@/lib/supabase-admin");
+    const { data } = await db().from("partners").select("slug").eq("active", true).limit(200);
+    return ((data ?? []) as { slug: string }[]).map((r) => ({ slug: r.slug }));
+  } catch {
+    return [];
+  }
+}
+
+// Partner landing pages change rarely (name, QR, hotel info); cache the lookup
+// for an hour so a hotel QR scan is a cache hit, not a database round trip.
+const getPartnerCached = unstable_cache(
+  async (slug: string) => getPartnerBySlug(slug).catch(() => null),
+  ["partner-by-slug-v1"],
+  { revalidate: 3600, tags: ["partners"] },
+);
 
 export default async function PartnerPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const p = await getPartnerBySlug(slug).catch(() => null);
+  const p = await getPartnerCached(slug);
   if (!p) notFound();
   const city = p.city as { slug?: string; name?: string } | null;
 
