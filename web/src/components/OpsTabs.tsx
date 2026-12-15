@@ -13,9 +13,9 @@ const TABS = [
 export default function OpsTabs() {
   const path = usePathname();
   return (
-    <nav className="chips" style={{ marginBottom: 14 }} aria-label="Console sections">
+    <nav className="tabbar" aria-label="Console sections">
       {TABS.map((t) => (
-        <Link key={t.href} href={t.href} className={`chip ${path === t.href ? "on" : ""}`}>{t.label}</Link>
+        <Link key={t.href} href={t.href} className={path === t.href ? "on" : ""}>{t.label}</Link>
       ))}
     </nav>
   );

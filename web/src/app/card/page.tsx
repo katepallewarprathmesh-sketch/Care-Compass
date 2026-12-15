@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { EmergencyBar, AppBar } from "@/components/EmergencyBar";
 import { getCities, searchFacilities } from "@/lib/queries";
-import { Phone, Ambulance, Siren, MapPin, Warning } from "@/components/icons";
+import { Phone, Ambulance, MapPin, Warning, Chevron } from "@/components/icons";
 import OfflineNotes from "@/components/OfflineNotes";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +25,12 @@ export default async function OfflineCardPage() {
       <EmergencyBar />
       <AppBar title="Offline emergency card" back="/" />
       <main className="wrap page">
-        <div className="note info small">
-          Keep this page open or add it to your home screen. It works with no signal once loaded, and it never contains your data until you type it in below.
+        <div className="offline-banner">
+          <span className="off-ico" aria-hidden><Phone width={18} height={18} /></span>
+          <div>
+            <div className="strong" style={{ fontSize: 14.5 }}>Works with no signal</div>
+            <div className="tiny" style={{ opacity: 0.85 }}>Keep this page open or add it to your home screen. It never contains your data until you type it in below.</div>
+          </div>
         </div>
 
         <OfflineNotes />
@@ -47,7 +51,7 @@ export default async function OfflineCardPage() {
                   <strong>{e.name_en}</strong>
                   <div className="tiny h-muted">{e.address_en}</div>
                 </span>
-                <a className="btn sm secondary" href={`tel:${e.phone_public}`} style={{ width: "auto" }}><Phone width={14} height={14} /> Call</a>
+                <a className="btn xs secondary" href={`tel:${e.phone_public}`}><Phone width={14} height={14} /> Call</a>
               </div>
             ))}
             {ers.length === 0 && <p className="tiny h-muted mb0">No 24×7 ER listed for this city yet.</p>}

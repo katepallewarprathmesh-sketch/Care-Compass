@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LANGUAGES, type City } from "@/lib/types";
-import { Phone, Chat, User, Check, Warning } from "./icons";
+import { Phone, Chat, Check, Warning } from "./icons";
 
 export default function ConnectForm({
   cities, cityId, cityName, citySlug, need, lang, facilityId, partnerSlug,
@@ -51,7 +51,7 @@ export default function ConnectForm({
 
   if (busy) {
     return (
-      <div className="card stack center" style={{ padding: 28 }} role="status">
+      <div className="card stack center" style={{ padding: 30 }} role="status">
         <div className="spinner" style={{ margin: "0 auto" }} />
         <h3>Connecting you to a coordinator…</h3>
         <p className="small h-muted mb0">Keep this page open. A coordinator will see your case and this screen will update.</p>
@@ -61,11 +61,13 @@ export default function ConnectForm({
 
   return (
     <>
-      <p className="small h-muted">
-        A CareCompass coordinator works for you, not the clinic. They can call ahead, confirm a doctor will see you, and stay with you until you arrive.
-      </p>
+      <div className="hero" style={{ paddingBottom: 2 }}>
+        <span className="kicker" style={{ color: "var(--brand)" }}>Free · 24×7 · a human answers</span>
+        <h1 style={{ fontSize: 27, margin: "8px 0 8px" }}>Talk to a real person.</h1>
+        <p>A CareCompass coordinator works for you, not the clinic. They can call ahead, confirm a doctor will see you, and stay with you until you arrive.</p>
+      </div>
 
-      <div className="card stack">
+      <div className="card stack mt2">
         <label className="field" style={{ marginBottom: 0 }}>
           <span>City you&apos;re in</span>
           <select className="input" value={city} onChange={(e) => setCity(e.target.value)}>
@@ -75,18 +77,18 @@ export default function ConnectForm({
         {!cityId && <div className="note small">Pick a city above.</div>}
       </div>
 
-      <h2 style={{ fontSize: 17 }}>How do you want to reach us?</h2>
-      <div className="tiles" style={{ gridTemplateColumns: "1fr 1fr 1fr" }}>
-        <button className={`tile ${channel === "callback" ? "selected" : ""}`} style={{ minHeight: 84, alignItems: "center", textAlign: "center", padding: 10 }} onClick={() => setChannel("callback")}>
-          <Phone width={22} height={22} className="ico" />
+      <h2 className="kicker" style={{ marginTop: 20, marginBottom: 8 }}>How do you want to reach us?</h2>
+      <div className="tiles" style={{ gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+        <button className={`tile chan ${channel === "callback" ? "selected" : ""}`} onClick={() => setChannel("callback")} aria-pressed={channel === "callback"}>
+          <span className="ico"><Phone width={20} height={20} /></span>
           <span style={{ fontSize: 13.5 }}>Call me back</span>
         </button>
-        <button className={`tile ${channel === "call" ? "selected" : ""}`} style={{ minHeight: 84, alignItems: "center", textAlign: "center", padding: 10 }} onClick={() => setChannel("call")}>
-          <Phone width={22} height={22} className="ico" />
+        <button className={`tile chan ${channel === "call" ? "selected" : ""}`} onClick={() => setChannel("call")} aria-pressed={channel === "call"}>
+          <span className="ico"><Phone width={20} height={20} /></span>
           <span style={{ fontSize: 13.5 }}>Call now</span>
         </button>
-        <button className={`tile ${channel === "whatsapp" ? "selected" : ""}`} style={{ minHeight: 84, alignItems: "center", textAlign: "center", padding: 10 }} onClick={() => setChannel("whatsapp")}>
-          <Chat width={22} height={22} className="ico" />
+        <button className={`tile chan ${channel === "whatsapp" ? "selected" : ""}`} onClick={() => setChannel("whatsapp")} aria-pressed={channel === "whatsapp"}>
+          <span className="ico"><Chat width={20} height={20} /></span>
           <span style={{ fontSize: 13.5 }}>WhatsApp</span>
         </button>
       </div>
@@ -117,7 +119,7 @@ export default function ConnectForm({
         </select>
       </label>
 
-      <label className={`check ${consent ? "checked" : ""}`} style={{ borderColor: consent ? "var(--brand)" : undefined, background: consent ? "var(--brand-soft)" : undefined }}>
+      <label className={`check brand ${consent ? "checked" : ""}`}>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
         <span style={{ fontSize: 14 }}>I agree CareCompass may store the details I enter to arrange care. <a href="/privacy" style={{ textDecoration: "underline" }}>Privacy</a>. Health details are deleted 90 days after the case closes.</span>
       </label>

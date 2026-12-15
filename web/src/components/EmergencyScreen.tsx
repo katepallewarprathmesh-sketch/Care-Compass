@@ -30,28 +30,34 @@ export function EmergencyScreen({
 
   return (
     <div className="emergency-screen" role="alertdialog" aria-label="Emergency" aria-modal="true">
-      <div className="inner">
-        <div className="row between" style={{ marginBottom: 14 }}>
-          <div className="row" style={{ color: "var(--danger)" }}>
-            <Siren width={26} height={26} />
-            <strong style={{ fontSize: 20 }}>This looks like an emergency</strong>
+      <div className="inner fade-up">
+        <div className="es-top">
+          <div className="es-title">
+            <span className="es-bub" aria-hidden><Siren width={20} height={20} /></span>
+            This looks like an emergency
           </div>
-          <button className="btn sm secondary" onClick={onClose}>Close</button>
+          <button className="es-close" onClick={onClose}>Close</button>
         </div>
 
-        <p className="strong" style={{ fontSize: 16.5 }}>
-          Call now. Don&apos;t wait for search results. If someone is in danger, call {unified} now.
+        <p className="es-lead">
+          <strong>Call now.</strong> Don&apos;t wait for search results. If someone is in danger, call {unified} now.
         </p>
 
         <a className="dial" href={`tel:${unified}`} aria-label={`Call ${unified} — all emergency services`}>
           <Phone className="ico" />
-          <span className="grow">All emergencies<div className="tiny" style={{ fontWeight: 600, opacity: .9 }}>Police · Fire · Ambulance</div></span>
+          <span className="grow">
+            All emergencies
+            <div className="sub">Police · Fire · Ambulance</div>
+          </span>
           <span className="num">{unified}</span>
         </a>
 
         <a className="dial second" href={`tel:${ambulance}`} aria-label={`Call ${ambulance} — ambulance`}>
           <Ambulance className="ico" />
-          <span className="grow">Ambulance<div className="tiny" style={{ fontWeight: 600, color: "var(--ink-3)" }}>Free government ambulance</div></span>
+          <span className="grow">
+            Ambulance
+            <div className="sub">Free government ambulance</div>
+          </span>
           <span className="num">{ambulance}</span>
         </a>
 
@@ -64,26 +70,27 @@ export function EmergencyScreen({
         )}
 
         {ers.length > 0 && (
-          <>
-            <h3 style={{ marginTop: 18 }}>Nearest 24×7 emergency rooms</h3>
-            <div className="stack">
-              {ers.map((e) => (
-                <div key={e.id} className="card" style={{ borderColor: "var(--danger)" }}>
-                  <div className="strong">{e.name_en}</div>
-                  <div className="meta small">{e.address_en}</div>
-                  <div className="row between mt1">
-                    <span className="meta small"><MapPin width={13} height={13} style={{ verticalAlign: -2 }} /> ~{Math.round(e.travel_min)} min</span>
-                    <a className="btn sm danger" href={`tel:${e.phone_public}`} style={{ width: "auto" }}>
-                      <Phone width={15} height={15} /> Call ER
-                    </a>
-                  </div>
+          <div className="es-section">
+            <h3>Nearest 24×7 emergency rooms</h3>
+            {ers.map((e) => (
+              <div key={e.id} className="es-er">
+                <div className="grow">
+                  <div className="name">{e.name_en}</div>
+                  <div className="addr">{e.address_en}</div>
+                  <div className="addr"><MapPin width={11} height={11} style={{ verticalAlign: -1 }} /> ~{Math.max(1, Math.round(e.travel_min))} min away</div>
                 </div>
-              ))}
-            </div>
-            <p className="tiny h-muted mt1">For a driver: show the address above, or open the <a href="/card" style={{ textDecoration: "underline" }}>offline emergency card</a>.</p>
-          </>
+                <a className="es-call" href={`tel:${e.phone_public}`} aria-label={`Call ${e.name_en}`}>
+                  <Phone width={15} height={15} /> Call ER
+                </a>
+              </div>
+            ))}
+            <p className="es-foot">For a driver: show the address above, or open the offline emergency card.</p>
+          </div>
         )}
-        <p className="tiny h-muted mt2">CareCompass doesn&apos;t dispatch ambulances. Government services (112 / 108) do. We just make them one tap away.</p>
+
+        <p className="es-foot">
+          CareCompass doesn&apos;t dispatch ambulances. Government services (112 / 108) do. We just make them one tap away.
+        </p>
       </div>
     </div>
   );

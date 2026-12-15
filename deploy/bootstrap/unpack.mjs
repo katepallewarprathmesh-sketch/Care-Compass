@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { dirname } from "node:path";
 
 const URL = "https://guqgxiwuhojnoxzgstjt.supabase.co/storage/v1/object/public/cc-deploy/carecompass-src.b64";
-const EXPECTED_SHA256 = "57d752f63afce2faf8d954d4162223af71d182d8b8d403c331c69a7ad8dbb710"; // of the base64 bundle
+const EXPECTED_SHA256 = "a5a14d3acc0e998f71df5b1038d7c126f22a812012a100f6930a7cc57c267c85"; // of the base64 bundle
 
 const res = await fetch(URL, { cache: "no-store" });
 if (!res.ok) { console.error("bundle fetch failed", res.status); process.exit(1); }

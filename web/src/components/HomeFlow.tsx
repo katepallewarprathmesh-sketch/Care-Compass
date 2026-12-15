@@ -4,10 +4,28 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LANGUAGES, NEEDS, RED_FLAGS, type City, type Need } from "@/lib/types";
-import { NEED_ICONS, Phone, Siren, Ambulance, MapPin, Globe, Nurse, Chevron, Warning, Shield, Clock, Chat } from "./icons";
+import { NEED_ICONS, Phone, Siren, Ambulance, MapPin, Globe, Nurse, Chevron, Warning, Shield, Clock, Chat, Check } from "./icons";
 import { EmergencyScreen } from "./EmergencyScreen";
 
 type Step = "home" | "flags" | "choose";
+
+function Stepper({ current }: { current: 1 | 2 | 3 }) {
+  const steps = ["Your need", "Emergency check", "Confirm"];
+  return (
+    <ol className="stepper" aria-label={`Step ${current} of 3`}>
+      {steps.map((label, i) => {
+        const n = (i + 1) as 1 | 2 | 3;
+        const state = n < current ? "done" : n === current ? "now" : "todo";
+        return (
+          <li key={label} className={state} aria-current={state === "now" ? "step" : undefined}>
+            <span className="dot">{state === "done" ? <Check width={11} height={11} /> : n}</span>
+            <span className="lbl">{label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; partnerSlug: string | null }) {
   const router = useRouter();
@@ -87,74 +105,91 @@ export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; part
   }
 
   const effectiveCity = activeCity ?? (cities.length === 1 ? cities[0] : cities.find((c) => c.slug === "goa") ?? null);
+  const needMeta = NEEDS.find((n) => n.code === need) ?? null;
 
   if (emergency) {
     return <EmergencyScreen numbers={emergencyNumbers} onClose={() => { setEmergency(false); setFlags(new Set()); }} cityId={effectiveCity?.id ?? null} />;
   }
 
   return (
-    <div>
+    <div className="fade-up">
+      {/* ============ STEP 1 ============ */}
       {step === "home" && (
         <>
-          <section aria-label="Where are you" className="card stack">
-            <div className="row between">
-              <div className="row">
-                <MapPin width={20} height={20} style={{ color: "var(--brand)" }} />
-                <div>
-                  <div className="strong">{effectiveCity ? effectiveCity.name : "Choose your city"}</div>
-                  <div className="meta small">{locLabel || (geoState === "ok" ? "Using your location" : "GPS or pick a city")}</div>
-                </div>
-              </div>
-              {geoState !== "ok" && (
-                <button className="btn sm secondary" onClick={useMyLocation} disabled={geoState === "asking"}>
-                  {geoState === "asking" ? "Locating…" : "Use my location"}
-                </button>
-              )}
+          <section className="hero">
+            <div className="row" style={{ gap: 8 }}>
+              <span className="live-dot" aria-hidden />
+              <span className="kicker" style={{ color: "var(--brand)" }}>24×7 coordinator · Goa · Jaipur · Delhi NCR</span>
             </div>
-            <div className="chips" role="group" aria-label="City">
-              {cities.map((c) => (
-                <button key={c.slug} className={`chip ${citySlug === c.slug ? "on" : ""}`} onClick={() => { setCitySlug(c.slug); setErr(null); if (geoState !== "ok") setLocLabel(""); }} aria-pressed={citySlug === c.slug}>
-                  {c.name}
-                </button>
-              ))}
-            </div>
-            {err && <div className="note danger small" role="alert">{err}</div>}
+            <h1>See a doctor tonight, without the guesswork.</h1>
+            <p>Verified clinics, prices before you go, and a real person on the phone until you&apos;re with a doctor.</p>
           </section>
 
-          <div className="row mt2" style={{ gap: 10 }}>
-            <Globe width={18} height={18} style={{ color: "var(--ink-3)" }} />
-            <label htmlFor="lang" className="small strong" style={{ color: "var(--ink-2)" }}>I speak</label>
-            <select id="lang" className="input" style={{ minHeight: 42, padding: "8px 10px" }} value={lang} onChange={(e) => setLang(e.target.value)}>
-              {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
-            </select>
+          <section className="loccard" aria-label="Where are you">
+            <div className="loc-ico" aria-hidden><MapPin width={19} height={19} /></div>
+            <div className="grow">
+              <div className="loc-name">{effectiveCity ? effectiveCity.name : "Choose your city"}</div>
+              <div className="loc-sub">{locLabel || (geoState === "ok" ? "Using your location" : "GPS or pick a city below")}</div>
+            </div>
+            {geoState !== "ok" ? (
+              <button className="btn xs secondary" onClick={useMyLocation} disabled={geoState === "asking"}>
+                {geoState === "asking" ? "Locating…" : "Use my location"}
+              </button>
+            ) : (
+              <span className="badge ok"><Check width={12} height={12} /> Located</span>
+            )}
+          </section>
+          <div className="chipbar" role="group" aria-label="City" style={{ marginTop: 10 }}>
+            {cities.map((c) => (
+              <button key={c.slug} className={`chip ${citySlug === c.slug || (!citySlug && effectiveCity?.slug === c.slug) ? "on" : ""}`}
+                onClick={() => { setCitySlug(c.slug); setErr(null); if (geoState !== "ok") setLocLabel(""); }}
+                aria-pressed={citySlug === c.slug}>
+                {c.name}
+              </button>
+            ))}
+          </div>
+          {err && <div className="note danger small mt1" role="alert">{err}</div>}
+
+          <div className="row between" style={{ marginTop: 20 }}>
+            <h2 className="kicker">Who needs care?</h2>
+            <label htmlFor="lang" className="langpick">
+              <Globe width={15} height={15} />
+              <span className="sr-only">I speak</span>
+              <select id="lang" value={lang} onChange={(e) => setLang(e.target.value)}>
+                {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+              </select>
+            </label>
           </div>
 
-          <h2>I need a doctor</h2>
-          <p className="h-muted small" style={{ marginTop: -4 }}>CareCompass helps you find care. We don&apos;t give medical advice or diagnose.</p>
-
-          <div className="tiles" role="group" aria-label="What kind of help">
+          <div className="tiles" role="group" aria-label="What kind of help" style={{ marginTop: 10 }}>
             {NEEDS.map((n) => {
               const Ico = NEED_ICONS[n.icon];
               return (
                 <button key={n.code} className={`tile ${need === n.code ? "selected" : ""}`} onClick={() => { setNeed(n.code); setStep("flags"); setFlags(new Set()); }} aria-pressed={need === n.code}>
-                  <Ico width={28} height={28} className="ico" />
+                  <Ico className="ico" />
                   <span>{n.label}<small>{n.blurb}</small></span>
                 </button>
               );
             })}
           </div>
 
-          <div className="divider" />
-
-          <Link href="/connect" className="btn secondary" style={{ width: "100%" }}>
-            <Chat width={19} height={19} /> Talk to a person
+          <Link href="/connect" className="personcard mt2">
+            <span className="person-ico" aria-hidden><Chat width={20} height={20} /></span>
+            <span className="grow">
+              <span className="pc-t">Not sure? Talk to a person.</span>
+              <span className="pc-s">A coordinator can call the clinic for you — free, 24×7.</span>
+            </span>
+            <Chevron width={18} height={18} style={{ color: "var(--ink-3)", flex: "none" }} />
           </Link>
-          <p className="tiny h-muted center mt1">Free for travellers. A 24×7 coordinator can call the clinic for you.</p>
 
-          <div className="divider" />
-          <section className="card stack" aria-label="Why trust CareCompass">
-            <h3><Shield width={16} height={16} style={{ verticalAlign: -2, color: "var(--brand)" }} /> Verified, not just listed</h3>
-            <p className="small h-muted mb0">Every place is checked against doctor registries, phoned for hours and languages, and sited with evidence you can see. No one can pay to rank higher.</p>
+          <section className="trustcard mt2" aria-label="Why trust CareCompass">
+            <div className="row" style={{ gap: 10 }}>
+              <span className="trust-ico" aria-hidden><Shield width={18} height={18} /></span>
+              <h3 style={{ margin: 0 }}>Verified, not just listed</h3>
+            </div>
+            <p className="small h-muted" style={{ margin: "6px 0 12px" }}>
+              Every place is checked against doctor registries, phoned for hours and languages, and sited with evidence you can see. No one can pay to rank higher.
+            </p>
             <div className="chips">
               <span className="badge t3">Tourist-ready</span>
               <span className="badge t2">Site-verified</span>
@@ -162,21 +197,26 @@ export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; part
             </div>
           </section>
 
-          <p className="tiny h-muted center mt2">
-            <Link href="/card" style={{ textDecoration: "underline" }}>Offline emergency card</Link>
-            {" · "}
-            <Link href="/ops" style={{ textDecoration: "underline" }}>Coordinator console</Link>
-            {" · "}
-            <Link href="/partners/pilot-hotel-goa" style={{ textDecoration: "underline" }}>Hotel partner</Link>
+          <p className="tiny h-muted center" style={{ marginTop: 18 }}>
+            CareCompass helps you find care. We don&apos;t give medical advice or diagnose.
           </p>
+          <nav className="footlinks" aria-label="More">
+            <Link href="/card">Offline emergency card</Link>
+            <Link href="/ops">Coordinator console</Link>
+            <Link href="/partners/pilot-hotel-goa">Hotel partner</Link>
+          </nav>
         </>
       )}
 
+      {/* ============ STEP 2 — red flags ============ */}
       {step === "flags" && (
         <>
-          <button className="btn ghost" style={{ width: "auto" }} onClick={() => setStep("home")}>← Back</button>
-          <h2 style={{ marginTop: 6 }}>Before we search: is this an emergency?</h2>
-          <p className="small h-muted">Tick anything that&apos;s true right now. This is a fixed safety list checked by a clinician — it doesn&apos;t diagnose.</p>
+          <Stepper current={2} />
+          <div className="row" style={{ marginTop: 14 }}>
+            <button className="backlink" onClick={() => setStep("home")}><Chevron width={15} height={15} style={{ transform: "rotate(180deg)" }} /> Back</button>
+          </div>
+          <h2 style={{ marginTop: 10 }}>Before we search: is this an emergency?</h2>
+          <p className="small h-muted" style={{ marginBottom: 14 }}>Tick anything that&apos;s true right now. This is a fixed safety list checked by a clinician — it doesn&apos;t diagnose.</p>
           <div role="group" aria-label="Red-flag checklist">
             {RED_FLAGS.map((f) => {
               const checked = flags.has(f.id);
@@ -193,59 +233,64 @@ export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; part
             })}
           </div>
           {flags.size > 0 && (
-            <div className="note danger" role="alert">
+            <div className="note danger" role="alert" style={{ marginTop: 12 }}>
               <strong>If any of these is true, call for an ambulance now.</strong> Don&apos;t wait for search results.
             </div>
           )}
-          <div className="btn-row mt2">
+          <div className="stickycta">
             {flags.size > 0
               ? <button className="btn danger" onClick={() => setEmergency(true)}><Siren width={20} height={20} /> Show emergency numbers</button>
               : <button className="btn" onClick={continueFromFlags}>None of these — continue <Chevron width={18} height={18} /></button>}
+            <button className="btn ghost" onClick={() => { setFlags(new Set()); setEmergency(true); }} style={{ fontSize: 14.5, minHeight: 44 }}>
+              <Phone width={16} height={16} /> Call {emergencyNumbers.unified ?? "112"} directly
+            </button>
           </div>
-          <button className="btn ghost mt1" onClick={() => { setFlags(new Set()); setEmergency(true); }} style={{ fontSize: 14.5 }}>
-            <Phone width={17} height={17} /> Call {emergencyNumbers.unified ?? "112"} directly
-          </button>
         </>
       )}
 
+      {/* ============ STEP 3 — confirm ============ */}
       {step === "choose" && (
         <>
-          <button className="btn ghost" style={{ width: "auto" }} onClick={() => setStep("home")}>← Back</button>
-          <h2 style={{ marginTop: 6 }}>Who needs care?</h2>
-          <div className="tiles" role="group" aria-label="What kind of help">
-            {NEEDS.map((n) => {
-              const Ico = NEED_ICONS[n.icon];
-              return (
-                <button key={n.code} className={`tile ${need === n.code ? "selected" : ""}`} onClick={() => setNeed(n.code)} aria-pressed={need === n.code}>
-                  <Ico width={28} height={28} className="ico" />
-                  <span>{n.label}<small>{n.blurb}</small></span>
-                </button>
-              );
-            })}
+          <Stepper current={3} />
+          <div className="row" style={{ marginTop: 14 }}>
+            <button className="backlink" onClick={() => setStep("home")}><Chevron width={15} height={15} style={{ transform: "rotate(180deg)" }} /> Back</button>
           </div>
-          <div className="card mt2 stack">
-            <div className="row">
-              <Globe width={18} height={18} style={{ color: "var(--brand)" }} />
+          <h2 style={{ marginTop: 10 }}>One last look — then we search.</h2>
+
+          <section className="card stack" style={{ marginTop: 12 }}>
+            <div className="sumrow">
+              <span className="sum-ico" aria-hidden><Nurse width={18} height={18} /></span>
               <div className="grow">
-                <div className="strong small">Language at the clinic</div>
-                <div className="meta tiny">{LANGUAGES.find((l) => l.code === lang)?.label} — we check who speaks it at this hour</div>
+                <div className="tiny h-muted">Who needs care</div>
+                <div className="strong">{needMeta?.label ?? "Care"} <span className="h-muted" style={{ fontWeight: 500 }}>· {needMeta?.blurb}</span></div>
               </div>
             </div>
-            <div className="row">
-              <MapPin width={18} height={18} style={{ color: "var(--brand)" }} />
+            <div className="sumrow">
+              <span className="sum-ico" aria-hidden><MapPin width={18} height={18} /></span>
               <div className="grow">
-                <div className="strong small">Where</div>
-                <div className="meta tiny">{effectiveCity ? effectiveCity.name : "Pick a city"} {geo ? "· your GPS" : ""}</div>
+                <div className="tiny h-muted">Where</div>
+                <div className="strong">{effectiveCity ? effectiveCity.name : "Pick a city"} {geo ? "· your GPS" : ""}</div>
               </div>
             </div>
-          </div>
+            <div className="sumrow">
+              <span className="sum-ico" aria-hidden><Globe width={18} height={18} /></span>
+              <div className="grow">
+                <div className="tiny h-muted">Language at the clinic</div>
+                <div className="strong">{LANGUAGES.find((l) => l.code === lang)?.label} <span className="h-muted" style={{ fontWeight: 500 }}>— checked for this hour</span></div>
+              </div>
+            </div>
+          </section>
+
           {err && <div className="note danger small mt1" role="alert">{err}</div>}
-          <button className="btn mt2" onClick={goResults}>
+
+          <button className="btn" style={{ marginTop: 16 }} onClick={goResults}>
             <Nurse width={19} height={19} /> Show verified places nearby
           </button>
-          <p className="tiny h-muted center mt1"><Clock width={12} height={12} style={{ verticalAlign: -1 }} /> Open now and language-staffed now, ranked by verification then travel time. Never pay-to-rank.</p>
+          <p className="tiny h-muted center" style={{ marginTop: 10 }}>
+            <Clock width={12} height={12} style={{ verticalAlign: -1 }} /> Open now and language-staffed now · ranked by verification, then travel time · never pay-to-rank
+          </p>
           <div className="note info small mt2">
-            <Warning width={14} height={14} style={{ verticalAlign: -2 }} /> If you chose &quot;None of these&quot; and you feel worse, go back and check again — or just call {emergencyNumbers.unified ?? "112"}.
+            <Warning width={14} height={14} style={{ verticalAlign: -2 }} /> If you feel worse, go back and check again — or just call {emergencyNumbers.unified ?? "112"}.
           </div>
         </>
       )}

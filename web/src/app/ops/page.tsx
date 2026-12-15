@@ -34,27 +34,12 @@ export default async function OpsPage() {
       <EmergencyBar />
       <AppBar title="Coordinator console" back="/" />
       <main className="wide page">
-        <div className="row wrap" style={{ gap: 10, marginBottom: 14 }}>
-          <div className="card grow" style={{ minWidth: 150 }}>
-            <div className="tiny h-muted strong" style={{ textTransform: "uppercase", letterSpacing: ".05em" }}>Open cases</div>
-            <div className="strong" style={{ fontSize: 28 }}>{cases.filter((c) => !["CLOSED", "ABANDONED"].includes(c.status)).length}</div>
-          </div>
-          <div className="card grow" style={{ minWidth: 150 }}>
-            <div className="tiny h-muted strong" style={{ textTransform: "uppercase", letterSpacing: ".05em" }}>Live facilities</div>
-            <div className="strong" style={{ fontSize: 28 }}>{facilitiesCount ?? 0}</div>
-          </div>
-          <div className="card grow" style={{ minWidth: 150 }}>
-            <div className="tiny h-muted strong" style={{ textTransform: "uppercase", letterSpacing: ".05em" }}>Open flags</div>
-            <div className="strong" style={{ fontSize: 28, color: (flagsCount ?? 0) > 0 ? "var(--danger)" : undefined }}>{flagsCount ?? 0}</div>
-          </div>
-          <div className="card grow" style={{ minWidth: 150 }}>
-            <div className="tiny h-muted strong" style={{ textTransform: "uppercase", letterSpacing: ".05em" }}>Price bands</div>
-            <div className="strong" style={{ fontSize: 28 }}>{bandsCount ?? 0}</div>
-          </div>
-          <div className="card grow" style={{ minWidth: 150 }}>
-            <div className="tiny h-muted strong" style={{ textTransform: "uppercase", letterSpacing: ".05em" }}>Evidence items</div>
-            <div className="strong" style={{ fontSize: 28 }}>{evidenceCount ?? 0}</div>
-          </div>
+        <div className="row wrapy" style={{ gap: 10, marginBottom: 16 }}>
+          <div className="stat"><div className="kicker">Open cases</div><div className="n">{cases.filter((c) => !["CLOSED", "ABANDONED"].includes(c.status)).length}</div></div>
+          <div className="stat"><div className="kicker">Live facilities</div><div className="n">{facilitiesCount ?? 0}</div></div>
+          <div className="stat"><div className="kicker">Open flags</div><div className="n" style={{ color: (flagsCount ?? 0) > 0 ? "var(--danger)" : undefined }}>{flagsCount ?? 0}</div></div>
+          <div className="stat"><div className="kicker">Price bands</div><div className="n">{bandsCount ?? 0}</div></div>
+          <div className="stat"><div className="kicker">Evidence items</div><div className="n">{evidenceCount ?? 0}</div></div>
         </div>
         <OpsTabs />
         <OpsConsole initialCases={cases} staff={staff} />

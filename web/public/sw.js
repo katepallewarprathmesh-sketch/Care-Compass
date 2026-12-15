@@ -4,7 +4,7 @@
    - Navigations: network-first, fall back to cache (so the card renders offline).
    - Same-origin GET static assets: stale-while-revalidate.
    Never caches POSTs or Supabase API responses (health-adjacent data must not persist). */
-const VERSION = "cc-v1";
+const VERSION = "cc-v2";
 const PRECACHE = ["/", "/card", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {

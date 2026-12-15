@@ -20,7 +20,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ slug: 
         <section className="card stack">
           <div className="row between">
             <div>
-              <div className="tiny h-muted strong" style={{ textTransform: "uppercase", letterSpacing: ".06em" }}>Hotel partner</div>
+              <div className="kicker" style={{ color: "var(--brand)" }}>Hotel partner</div>
               <h2 style={{ margin: "4px 0 2px" }}>{p.name}</h2>
               {city?.name && <div className="meta small">{city.name}</div>}
             </div>
@@ -32,7 +32,6 @@ export default async function PartnerPage({ params }: { params: Promise<{ slug: 
           <Link href={`/?p=${p.slug}`} className="btn">
             <Nurse width={18} height={18} /> Guest: find a doctor near this hotel
           </Link>
-          <Link href={`/?p=${p.slug}#`} className="btn secondary" style={{ display: "none" }} aria-hidden>placeholder</Link>
         </section>
 
         <section className="card stack mt2">
@@ -48,7 +47,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ slug: 
         <section className="card stack mt2">
           <h3><Shield width={16} height={16} style={{ verticalAlign: -2, color: "var(--brand)" }} /> Printable QR card</h3>
           <div className="muted-box center" style={{ padding: 24 }}>
-            <div style={{ width: 152, height: 152, margin: "0 auto", borderRadius: 16, background: "var(--surface)", border: "2px solid var(--ink)", display: "grid", gridTemplateColumns: "repeat(7,1fr)", gridTemplateRows: "repeat(7,1fr)", padding: 10, gap: 2 }} aria-label="QR placeholder">
+            <div className="qrbox" aria-label="QR placeholder">
               {Array.from({ length: 49 }).map((_, i) => {
                 const on = [0,1,2,3,4,5,6,7,13,14,20,21,27,28,34,35,36,37,41,42,43,44,45,48,12,30,17,25,38,9].includes(i) || (i * 7 + 3) % 5 === 0;
                 return <span key={i} style={{ background: on ? "var(--ink)" : "transparent", borderRadius: 2 }} />;
@@ -63,12 +62,12 @@ export default async function PartnerPage({ params }: { params: Promise<{ slug: 
         <section className="card stack mt2">
           <h3>Your dashboard (counts only)</h3>
           <div className="row" style={{ gap: 10 }}>
-            <div className="muted-box grow center">
-              <div className="strong" style={{ fontSize: 26 }}>{p.cases_opened}</div>
+            <div className="stat center">
+              <div className="n">{p.cases_opened}</div>
               <div className="tiny h-muted">cases opened from this property</div>
             </div>
-            <div className="muted-box grow center">
-              <div className="strong" style={{ fontSize: 26 }}>—</div>
+            <div className="stat center">
+              <div className="n">—</div>
               <div className="tiny h-muted">median response time (min)</div>
             </div>
           </div>

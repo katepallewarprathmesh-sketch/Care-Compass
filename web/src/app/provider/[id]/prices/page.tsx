@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EmergencyBar, AppBar } from "@/components/EmergencyBar";
 import { getFacilityDetail, inr } from "@/lib/queries";
-import { Warning, ChevronLeft } from "@/components/icons";
+import { Warning } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -29,24 +29,30 @@ export default async function PriceSheetPage({ params }: { params: Promise<{ id:
         </div>
 
         {[...byCategory.entries()].map(([cat, items]) => (
-          <section key={cat} className="card stack mt1">
-            <h3>{cat}</h3>
-            {items.map((p) => (
-              <div key={p.service_code} className="price-row">
-                <span>
-                  <strong style={{ fontSize: 15 }}>{p.service_name}</strong>
-                  <div className="tiny h-muted">{p.unit}{p.inclusions ? ` · ${p.inclusions}` : ""}</div>
-                </span>
-                <span className="p" style={{ textAlign: "right" }}>
-                  {inr(p.price_paise)}
+          <section key={cat} className="card mt2">
+            <h3 className="kicker" style={{ marginBottom: 4 }}>{cat}</h3>
+            <div className="stack" style={{ gap: 0 }}>
+              {items.map((p) => (
+                <div key={p.service_code} className="prow">
+                  <div className="row between top" style={{ gap: 12 }}>
+                    <span className="grow">
+                      <strong className="prow-name">{p.service_name}</strong>
+                      <div className="tiny h-muted">{p.unit}{p.inclusions ? ` · ${p.inclusions}` : ""}</div>
+                    </span>
+                    <span className="prow-price">{inr(p.price_paise)}</span>
+                  </div>
                   {p.band && (
-                    <div className="tiny h-muted" style={{ fontWeight: 500 }}>
-                      City band {inr(p.band.p25_paise)}–{inr(p.band.p75_paise)} · n={p.band.n} <span className={`conf ${p.band.confidence}`}>{p.band.confidence}</span>
+                    <div className="prow-band">
+                      <span>City band <strong>{inr(p.band.p25_paise)}–{inr(p.band.p75_paise)}</strong></span>
+                      <span className="prow-band-r">
+                        <span className="tiny h-muted">n={p.band.n}</span>
+                        <span className={`conf ${p.band.confidence}`}>{p.band.confidence}</span>
+                      </span>
                     </div>
                   )}
-                </span>
-              </div>
-            ))}
+                </div>
+              ))}
+            </div>
           </section>
         ))}
 

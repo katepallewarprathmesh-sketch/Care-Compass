@@ -47,7 +47,7 @@ export default function ReportPage() {
             <fieldset style={{ border: 0, padding: 0, margin: "12px 0" }}>
               <legend className="strong small" style={{ marginBottom: 8 }}>What kind of problem?</legend>
               {TYPES.map((t) => (
-                <label key={t.v} className={`check ${type === t.v ? "checked" : ""}`}>
+                <label key={t.v} className={`check brand ${type === t.v ? "checked" : ""}`}>
                   <input type="radio" name="type" checked={type === t.v} onChange={() => setType(t.v as typeof type)} />
                   <span>{t.l}</span>
                 </label>
