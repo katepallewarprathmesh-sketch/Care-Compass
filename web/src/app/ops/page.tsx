@@ -1,5 +1,5 @@
 import { listCasesPage, listStaff } from "@/lib/queries";
-import { isOpsAuthed } from "@/app/actions";
+import { isOpsAuthed } from "@/lib/ops-auth";
 import { db } from "@/lib/supabase-admin";
 import { EmergencyBar, AppBar } from "@/components/EmergencyBar";
 import OpsLogin from "@/components/OpsLogin";

@@ -1,5 +1,5 @@
 import { EmergencyBar, AppBar } from "@/components/EmergencyBar";
-import { isOpsAuthed } from "@/app/actions";
+import { isOpsAuthed } from "@/lib/ops-auth";
 import OpsLogin from "@/components/OpsLogin";
 import OpsTabs from "@/components/OpsTabs";
 import { db } from "@/lib/supabase-admin";

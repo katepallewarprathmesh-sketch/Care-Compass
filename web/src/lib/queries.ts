@@ -440,6 +440,12 @@ export async function submitBill(input: {
 }): Promise<{ observations: number }> {
   const c = await getCase(input.caseId);
   if (!c) throw new Error("Case not found");
+  // Server-side gate mirroring the UI: a post-visit bill can only be filed once the
+  // traveler has arrived (or the case is closed). Otherwise a stranger with a case id
+  // could push fabricated price observations into the public price bands.
+  const arrived = c.events.some((e) => e.type === "ARRIVED");
+  const closed = c.status === "CLOSED" || c.status === "ABANDONED";
+  if (!arrived && !closed) throw new Error("NOT_ARRIVED");
 
   const { data: bill, error: bErr } = await db().from("bills").insert({
     case_id: input.caseId, total_paise: input.totalPaise, status: "pending",
