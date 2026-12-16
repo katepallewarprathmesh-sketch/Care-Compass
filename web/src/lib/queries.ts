@@ -46,14 +46,14 @@ export function hashCode(token: string): string {
 // ------------------------------------------------------------------ cities
 export async function getCities(): Promise<City[]> {
   const { data, error } = await db()
-    .from("public_cities").select("id,slug,name,state,emergency_numbers,active,lat,lng").order("name");
+    .from("public_cities").select("id,slug,name,state,emergency_numbers,active,lat,lng,priority").order("priority").order("name");
   if (error) throw error;
   return (data ?? []) as City[];
 }
 
 export async function getCityBySlug(slug: string): Promise<City | null> {
   const { data } = await db()
-    .from("public_cities").select("id,slug,name,state,emergency_numbers,active,lat,lng").eq("slug", slug).maybeSingle();
+    .from("public_cities").select("id,slug,name,state,emergency_numbers,active,lat,lng,priority").eq("slug", slug).maybeSingle();
   return (data as City) ?? null;
 }
 

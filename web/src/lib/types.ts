@@ -73,6 +73,8 @@ export type City = {
   active: boolean;
   lat: number;
   lng: number;
+  /** Rollout order: lower = earlier. Maharashtra cities (10–15) lead; legacy pilots are 200+. */
+  priority: number;
 };
 
 export type FacilityPublic = {

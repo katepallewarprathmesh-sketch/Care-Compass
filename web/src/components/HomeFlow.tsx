@@ -9,6 +9,19 @@ import { EmergencyScreen } from "./EmergencyScreen";
 
 type Step = "home" | "flags" | "choose";
 
+/** Compact coverage line for the hero: groups multi-city states, keeps rollout order.
+ *  e.g. "Maharashtra (6 cities) · Goa · Jaipur · Delhi NCR" */
+function coverSummary(cities: City[]): string {
+  const groups: { key: string; label: string; n: number }[] = [];
+  for (const c of cities) {
+    const key = c.state ?? c.name;
+    const g = groups.find((x) => x.key === key);
+    if (g) g.n += 1;
+    else groups.push({ key, label: c.state ? c.state : c.name, n: 1 });
+  }
+  return groups.map((g) => (g.n > 1 ? `${g.label} (${g.n} cities)` : g.label)).join(" · ");
+}
+
 function Stepper({ current }: { current: 1 | 2 | 3 }) {
   const steps = ["Your need", "Emergency check", "Confirm"];
   return (
@@ -134,7 +147,7 @@ export default function HomeFlow({ cities, partnerSlug }: { cities: City[]; part
           <section className="hero">
             <div className="row" style={{ gap: 8 }}>
               <span className="live-dot" aria-hidden />
-              <span className="kicker" style={{ color: "var(--brand)" }}>24×7 coordinator · {cities.map((c) => c.name).join(" · ") || "no city live yet"}</span>
+              <span className="kicker" style={{ color: "var(--brand)" }}>24×7 coordinator · {coverSummary(cities) || "no city live yet"}</span>
             </div>
             <h1>See a doctor tonight, without the guesswork.</h1>
             <p>Verified clinics, prices before you go, and a real person on the phone until you&apos;re with a doctor.</p>
