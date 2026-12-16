@@ -5,7 +5,7 @@ import { z } from "zod";
 import {
   createCase, createHandoffPack, staffTransition, travelerTransition, submitBill,
   nearestCity, addCaseEvent, listStaff, getCase, searchFacilities, claimCase, releaseCase,
-  rateLimitHit, listCasesPage,
+  listCasesPage,
 } from "@/lib/queries";
 import { db } from "@/lib/supabase-admin";
 import { serverEnv } from "@/lib/env";
@@ -19,8 +19,13 @@ import { getReqIpHash } from "@/lib/req";
 async function overLimit(action: string, limit: number, windowSeconds: number, failOpen = true): Promise<boolean> {
   try {
     const ip = (await getReqIpHash()) ?? "noip";
-    const ok = await rateLimitHit(`${action}:${ip}`, limit, windowSeconds);
-    return !ok;
+    // Call the RPC directly (not via rateLimitHit, which swallows errors as "allowed")
+    // so the fail-open / fail-closed policy applies to limiter errors too.
+    const { data, error } = await db().rpc("rate_limit_hit", {
+      p_key: `${action}:${ip}`, p_limit: limit, p_window_seconds: windowSeconds,
+    });
+    if (error) return !failOpen; // limiter unavailable: deny when the caller asked us to fail closed
+    return data !== true;
   } catch {
     return !failOpen;
   }
