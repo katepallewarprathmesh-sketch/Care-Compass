@@ -12,7 +12,10 @@ Emergency-first care navigation for travellers in India — find verified provid
 | Data layer | `web/src/lib/queries.ts` | All reads/writes + crypto + search ranking, one file, server-only |
 | Server actions | `web/src/app/actions.ts` | Create case, staff transitions, handoff pack, bill capture, verification approvals |
 | DB schema + seeds | `supabase/migrations/` | Forward-only SQL migrations (schema, views + `search_facilities`, seeds, RPC helpers, indexes, claim/retention jobs) |
+| Mobile app (Expo SDK 58 / React Native, expo-router) | `mobile/` | Android + iOS app consuming `/api/v1` — see `mobile/README.md` |
+| Public mobile API | `web/src/app/api/v1/` | `/api/v1/*` JSON routes for the app (search, facilities, cases, handoff, bill, reports); CORS via `web/src/middleware.ts` |
 | Deploy bootstrap | `deploy/` | `make_bundle.py`, `bootstrap/unpack.mjs` + `bootstrap/package.json` |
+| Plan doc | `docs/maharashtra-rollout-and-mobile-plan.md` | Swift/Android answer, mobile architecture, Maharashtra-first rollout recipe |
 
 ## Quick start (local)
 
@@ -58,7 +61,17 @@ Supabase migrations are already applied to the linked Supabase project (`ap-sout
 
 ## Demo data (seeded)
 
-3 cities (Goa, Jaipur, Delhi NCR) · 13 services · 12 insurers · 15 providers (~5/city) · 15 practitioners · 123 rate-card items · 201 price observations · 39 price bands · 95 evidence rows · 756 language slots · 60 insurer links · 3 partners · 4 staff users · 4 demo cases (gp/en/PROVIDER_CONFIRMED, er/ta/ARRIVED, pediatric/en/NEW, dental/ru/TRIAGED).
+**9 active cities, Maharashtra first** (Pune, Mumbai, Nagpur, Nashik, Thane, Chhatrapati Sambhajinagar — priority 10–15; then the earlier pilots Goa, Jaipur, Delhi NCR at 200–220) · 13 services · 12 insurers · 35 providers (20 in Maharashtra) · 35 practitioners · 1 260 new language slots for Maharashtra (English + Marathi all shifts) · 75 new price bands · 169 new live price points · 20 new verifications · rate cards per city with a city factor (Pune 1.00, Mumbai 1.25, Thane 1.15, Nagpur/Nashik/Sambhajinagar 0.85) · 3 partners · 4 staff users · 4 demo cases.
+
+> The 20 Maharashtra facilities are **synthetic fixtures** (phones `+91 9000000401–452`) that exercise the full search → price → language → evidence → case flow before field verification. Real coverage starts when `/ops/verification` evidence is recorded for real clinics.
+
+## Coverage & rollout
+
+Cities are ordered by `cities.priority` (lower = shown first) — the app and website both read the same `/api/v1/cities`. Adding the next state is data, not code: `publish_city(...)` → insert facilities + slots + prices → `activate_city(...)` (recipe in `docs/maharashtra-rollout-and-mobile-plan.md`). `nearest-city` returns `covered: false` beyond 75 km; the UI never presents the nearest covered city as local.
+
+## Mobile API (`/api/v1`)
+
+`GET cities` · `GET nearest-city?lat&lng` · `GET search?lat&lng&need&lang&open&min&city` · `GET facilities/:id` · `POST cases` · `GET cases/:id` · `POST cases/:id/transition` (`EN_ROUTE`/`ARRIVED`) · `POST cases/:id/handoff` · `POST cases/:id/bill` · `POST reports` · `GET health`. All stateless, cookie-free, rate-limited per IP; PII is stripped from responses. The device never talks to Supabase directly.
 
 ## Known gaps / next steps
 
